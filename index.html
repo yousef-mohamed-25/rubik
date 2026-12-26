@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حل مكعب روبيك</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="حل المكعب">
+<meta name="theme-color" content="#12141a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <h1>حلّ المكعب</h1>
+  <p class="sub">دخّل ألوان مكعبك وهقولك الحل خطوة بخطوة</p>
+</header>
+
+<main>
+  <section id="input-screen">
+    <div class="net-wrap">
+      <div class="net" id="net"></div>
+      <div class="net-hint">اقرا كل وش زي ما هو قدامك من غير ما تلف المكعب</div>
+    </div>
+
+    <div class="palette-wrap">
+      <div class="palette-label">اختار لون، وبعدين دوس على الاستيكرات اللي باللون ده</div>
+      <div class="palette" id="palette"></div>
+    </div>
+
+    <div class="actions">
+      <button id="solve-btn" class="primary big">حلّ المكعب</button>
+      <div class="row">
+        <button id="solved-btn" class="ghost">مكعب محلول</button>
+        <button id="random-btn" class="ghost">خلط عشوائي</button>
+        <button id="clear-btn" class="ghost">امسح</button>
+      </div>
+    </div>
+    <div id="error" class="error" hidden></div>
+  </section>
+
+  <section id="solve-screen" hidden>
+    <div class="group" id="group-title"></div>
+    <div class="bar-wrap"><div class="bar" id="bar"></div></div>
+    <div class="counter" id="counter"></div>
+
+    <div class="move-card">
+      <div class="move-sym" id="move-sym">R</div>
+      <div class="move-name" id="move-name">يمين</div>
+      <div class="move-face" id="move-face"></div>
+    </div>
+
+    <div class="preview-wrap">
+      <div class="preview-label">شكل المكعب بعد الحركة</div>
+      <div class="preview" id="preview"></div>
+    </div>
+
+    <div class="nav">
+      <button id="prev-btn" class="ghost">اللي فات</button>
+      <button id="next-btn" class="primary">الخطوة اللي بعدها</button>
+    </div>
+
+    <button id="show-all-btn" class="ghost wide">اعرض الحل كله مرة واحدة</button>
+    <div id="all-list" hidden></div>
+    <button id="back-btn" class="link">رجوع لتعديل الألوان</button>
+  </section>
+</main>
+
+<script src="solver.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
