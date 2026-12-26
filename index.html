@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -78,7 +78,29 @@
   </section>
 </main>
 
-<script src="solver.js"></script>
-<script src="app.js"></script>
+<script src="solver.js?v=6"></script>
+<script src="app.js?v=6"></script>
+<script>
+/* حماية: لو الملفات المتخزنة على الجهاز نسخة قديمة متوافقة مع الصفحة دي، نمسح الكاش ونحمّل من جديد */
+window.APP_BUILD = '6';
+window.addEventListener('load', function () {
+  setTimeout(function () {
+    if (window.RUBIK_BUILD === window.APP_BUILD) return;
+    if (!navigator.onLine) return;
+    if (sessionStorage.getItem('rubik-recover') === '1') return;
+    sessionStorage.setItem('rubik-recover', '1');
+    var jobs = [];
+    if (window.caches) jobs.push(caches.keys().then(function (names) {
+      return Promise.all(names.map(function (n) { return caches.delete(n); }));
+    }));
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      jobs.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+        return Promise.all(regs.map(function (r) { return r.unregister(); }));
+      }));
+    }
+    Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+  }, 400);
+});
+</script>
 </body>
 </html>
