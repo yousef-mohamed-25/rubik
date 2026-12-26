@@ -1,10 +1,10 @@
-const CACHE = 'rubik-v5';
+const CACHE = 'rubik-v6';
 const ASSETS = [
   './',
   'index.html',
-  'styles.css',
-  'app.js',
-  'solver.js',
+  'styles.css?v=6',
+  'app.js?v=6',
+  'solver.js?v=6',
   'manifest.webmanifest',
   'icon-180.png',
   'icon-192.png',
@@ -25,44 +25,37 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-function fromCache(request, fallback) {
-  return caches.match(request).then((hit) => hit || (fallback ? caches.match(fallback) : null));
-}
-
-// الشبكة الأول (عشان أي تعديل يوصل فورًا)، ولو مفيش نت نرجع للنسخة المحفوظة
-function networkFirst(request, fallback) {
+// الشبكة الأول لكل حاجة (عشان الصفحة والملفات تيجي دايمًا مع بعض من نفس النسخة)،
+// ولو مفيش نت بنرجع للنسخة المحفوظة — كده الأوفلاين شغال ومفيش خلط نسخ.
+function networkFirst(request) {
   return new Promise((resolve) => {
     let done = false;
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
-      fromCache(request, fallback).then((hit) => resolve(hit || fetch(request)));
-    }, 3500);
+      caches.match(request, { ignoreSearch: false }).then((hit) => {
+        if (hit) resolve(hit);
+        else caches.match(request, { ignoreSearch: true }).then((h2) => resolve(h2 || Response.error()));
+      });
+    }, 3000);
     fetch(request).then((res) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
+      }
       resolve(res);
     }).catch(() => {
       if (done) return;
       done = true;
       clearTimeout(timer);
-      fromCache(request, fallback).then((hit) => resolve(hit || Response.error()));
+      caches.match(request).then((hit) => {
+        if (hit) return resolve(hit);
+        return caches.match(request, { ignoreSearch: true }).then((h2) => resolve(h2 || Response.error()));
+      });
     });
-  });
-}
-
-// الكاش الأول للسرعة (أوفلاين فوري) مع تحديث في الخلفية
-function staleWhileRevalidate(request) {
-  return caches.match(request).then((hit) => {
-    const refresh = fetch(request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(request, copy)).catch(() => {});
-      return res;
-    }).catch(() => hit);
-    return hit || refresh;
   });
 }
 
@@ -71,9 +64,5 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (req.mode === 'navigate') {
-    e.respondWith(networkFirst(req, 'index.html'));
-    return;
-  }
-  e.respondWith(staleWhileRevalidate(req));
+  e.respondWith(networkFirst(req));
 });
