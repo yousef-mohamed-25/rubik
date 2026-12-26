@@ -43,7 +43,7 @@ main{max-width:560px;margin:0 auto}
 }
 .face-cell{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%}
 .face{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;width:100%;aspect-ratio:1/1}
-.face-label{font-size:13px;color:var(--muted);font-weight:600;direction:rtl}
+.face-label{font-size:12px;color:var(--muted);font-weight:600;direction:rtl;line-height:1.2}
 .face-bar{display:flex;align-items:center;justify-content:center;gap:5px;margin-top:2px}
 .rot{width:26px;height:26px;border-radius:9px;background:#252a35;color:#cfd6e4;border:1px solid var(--line);font-size:15px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center}
 .sticker{
@@ -106,11 +106,17 @@ button{font-family:inherit;cursor:pointer;border:0}
 
 .move-card{
   background:var(--panel);border:1px solid var(--line);border-radius:22px;
-  padding:22px 16px;text-align:center;
+  padding:18px 16px;display:flex;align-items:center;gap:14px;
 }
-.move-sym{font-size:64px;font-weight:800;line-height:1.05;letter-spacing:1px;direction:ltr;font-family:"SF Mono",ui-monospace,monospace}
-.move-name{font-size:34px;font-weight:800;margin-top:6px}
-.move-face{color:var(--muted);font-size:15px;margin-top:6px}
+.move-diagram{flex:0 0 62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.diagram-cap{font-size:10px;color:var(--muted);text-align:center;line-height:1.25}
+.move-text{flex:1;text-align:right}
+.move-face-name{font-size:27px;font-weight:800;line-height:1.25}
+.move-effect{font-size:20px;font-weight:700;color:#c9f5d5;margin-top:6px;line-height:1.4}
+.move-turns{font-size:16px;color:var(--muted);margin-top:6px}
+.move-sym{display:inline-block;margin-top:10px;font-size:15px;font-weight:700;direction:ltr;font-family:ui-monospace,monospace;color:#9aa3b2;background:#232833;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+.legend{font-size:14px;color:var(--muted);text-align:center;margin:0 0 12px;line-height:1.6}
+.legend b{color:#c9f5d5}
 
 .preview-wrap{margin:14px 0 0;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px}
 .preview-label{font-size:13px;color:var(--muted);text-align:center;margin-bottom:6px}
