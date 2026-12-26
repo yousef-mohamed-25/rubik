@@ -1,4 +1,4 @@
-const CACHE = 'rubik-v2';
+const CACHE = 'rubik-v3';
 const ASSETS = [
   './',
   'index.html',
