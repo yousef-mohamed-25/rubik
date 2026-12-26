@@ -56,8 +56,9 @@
     }
     var angles = [];
     var a;
-    if (cw) { for (a = -95; a <= 165; a += 5) angles.push(a); }
-    else { for (a = 165; a >= -95; a -= 5) angles.push(a); }
+    // السهم بيخلص عند أعلى الدايرة: في اتجاه عقارب الساعة راسه بتشاور يمين، والعكس بتشاور شمال
+    if (cw) { for (a = 0; a <= 270; a += 5) angles.push(a); }
+    else { for (a = 180; a >= -90; a -= 5) angles.push(a); }
     var d = 'M ' + angles.map(function (deg) {
       var p = pt(deg);
       return p[0].toFixed(1) + ' ' + p[1].toFixed(1);
@@ -474,8 +475,8 @@
     el.moveDiagram.innerHTML = arrowSvg(suffix !== "'");
     el.moveFaceName.textContent = info.face;
     el.moveEffect.textContent = suffix === "'" ? info.inv : info.base;
-    el.moveTurns.textContent = suffix === "'" ? 'لفّها في العكس'
-      : suffix === '2' ? 'لفّها مرتين ورا بعض' : 'لفّة واحدة';
+    el.moveTurns.textContent = suffix === "'" ? 'لفّة واحدة عكس عقارب الساعة'
+      : suffix === '2' ? 'مرتين ورا بعض' : 'لفّة واحدة مع عقارب الساعة';
     el.moveSym.textContent = mv;
     el.counter.textContent = 'خطوة ' + (step + 1) + ' من ' + n;
     el.bar.style.width = Math.round(((step + 1) / n) * 100) + '%';
