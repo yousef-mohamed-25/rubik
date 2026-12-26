@@ -295,7 +295,7 @@
   function renderStep() {
     var n = solution.moves.length;
     if (step >= n) {
-      el.groupTitle.textContent = 'خلصت! المكعب محلول 🎉';
+      el.groupTitle.textContent = 'خلصت! المكعب اتحل';
       el.moveSym.textContent = '✓';
       el.moveName.textContent = 'تمام';
       el.moveFace.textContent = 'اضغط «رجوع» لو عايز تحل مكعب تاني';
