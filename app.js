@@ -1,4 +1,5 @@
 /* حل مكعب روبيك — منطق الواجهة */
+window.RUBIK_BUILD = '6';
 (function () {
   'use strict';
 
@@ -451,6 +452,10 @@
   }
 
   function renderStep() {
+    if (!el.moveFaceName || !el.moveEffect || !el.moveTurns || !el.moveDiagram) {
+      el.groupTitle.textContent = 'النسخة اللي على الجهاز قديمة — اقفل الأيقونة وافتحها تاني';
+      return;
+    }
     var n = solution.moves.length;
     if (step >= n) {
       el.groupTitle.textContent = 'خلصت! المكعب اتحل';
