@@ -4,18 +4,29 @@
 
   var SOLVER = window.RubikSolver;
 
+  // ألوان الاستيكرات (مش ألوان الأوجه — كل مكعب بيلف ألوانه زي ما هو)
+  var COLORS = [
+    { id: 'W', name: 'أبيض', css: '#f4f4f5' },
+    { id: 'R', name: 'أحمر', css: '#e0332f' },
+    { id: 'G', name: 'أخضر', css: '#16a34a' },
+    { id: 'Y', name: 'أصفر', css: '#f5c211' },
+    { id: 'O', name: 'برتقالي', css: '#f07c1e' },
+    { id: 'B', name: 'أزرق', css: '#2f6fed' }
+  ];
+  var COLOR_BY_ID = {};
+  COLORS.forEach(function (c) { COLOR_BY_ID[c.id] = c; });
+
+  // أوجه المكعب بترتيب الـfacelets: U R F D L B
   var FACES = [
-    { key: 'U', label: 'فوق', color: 'var(--u)', name: 'أبيض' },
-    { key: 'R', label: 'يمين', color: 'var(--r)', name: 'أحمر' },
-    { key: 'F', label: 'قدام', color: 'var(--f)', name: 'أخضر' },
-    { key: 'D', label: 'تحت', color: 'var(--d)', name: 'أصفر' },
-    { key: 'L', label: 'شمال', color: 'var(--l)', name: 'برتقالي' },
-    { key: 'B', label: 'ورا', color: 'var(--b)', name: 'أزرق' }
+    { key: 'U', label: 'فوق', start: 'W' },
+    { key: 'R', label: 'يمين', start: 'R' },
+    { key: 'F', label: 'قدام', start: 'G' },
+    { key: 'D', label: 'تحت', start: 'Y' },
+    { key: 'L', label: 'شمال', start: 'O' },
+    { key: 'B', label: 'ورا', start: 'B' }
   ];
   var FACE_INDEX = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };
-  var COLOR_OF = ['var(--u)', 'var(--r)', 'var(--f)', 'var(--d)', 'var(--l)', 'var(--b)'];
 
-  // شبكة مفرودة: فوق / (شمال قدام يمين ورا) / تحت
   var NET_POS = [
     { key: 'U', col: 2, row: 1 },
     { key: 'L', col: 1, row: 2 },
@@ -25,21 +36,21 @@
     { key: 'D', col: 2, row: 3 }
   ];
 
-  var MOVE_NAMES = {
-    U: 'فوق', D: 'تحت', R: 'يمين', L: 'شمال', F: 'قدام', B: 'ورا'
-  };
+  var MOVE_NAMES = { U: 'فوق', D: 'تحت', R: 'يمين', L: 'شمال', F: 'قدام', B: 'ورا' };
   var MOVE_FACE_HINT = {
     U: 'الوش العلوي', D: 'الوش السفلي', R: 'الوش اليمين',
     L: 'الوش الشمال', F: 'الوش اللي قدامك', B: 'الوش اللي ورا'
   };
 
   var state = solvedState();
-  var active = 0; // لون البالِت المختار
-  var solution = null; // {moves, groups, states}
+  var active = 0;
+  var solution = null;
+  var step = 0;
 
   var el = {
     net: document.getElementById('net'),
     palette: document.getElementById('palette'),
+    paletteLabel: document.getElementById('palette-label'),
     error: document.getElementById('error'),
     solveBtn: document.getElementById('solve-btn'),
     solvedBtn: document.getElementById('solved-btn'),
@@ -63,11 +74,17 @@
 
   function solvedState() {
     var s = [];
-    for (var f = 0; f < 6; f++) for (var i = 0; i < 9; i++) s.push(FACES[f].key);
+    FACES.forEach(function (f) {
+      for (var i = 0; i < 9; i++) s.push(f.start);
+    });
     return s;
   }
 
-  /* ---------- بناء شبكة الألوان ---------- */
+  function colorCss(id) {
+    return id && COLOR_BY_ID[id] ? COLOR_BY_ID[id].css : 'var(--empty)';
+  }
+
+  /* ---------- شبكة الألوان ---------- */
   function buildNet(container, interactive) {
     container.innerHTML = '';
     NET_POS.forEach(function (pos) {
@@ -86,7 +103,7 @@
         if (interactive) {
           st = document.createElement('button');
           st.type = 'button';
-          st.setAttribute('aria-label', 'استيكر ' + FACES[faceIdx].label + ' ' + (i + 1));
+          st.setAttribute('aria-label', 'استيكر وش ' + FACES[faceIdx].label + ' رقم ' + (i + 1));
           st.addEventListener('click', (function (k) {
             return function () { paint(k); };
           })(idx));
@@ -99,17 +116,44 @@
       }
       cell.appendChild(face);
 
+      var bar = document.createElement('div');
+      bar.className = 'face-bar';
       var lab = document.createElement('div');
       lab.className = 'face-label';
       lab.textContent = FACES[faceIdx].label;
-      cell.appendChild(lab);
-
+      bar.appendChild(lab);
+      if (interactive) {
+        var rot = document.createElement('button');
+        rot.type = 'button';
+        rot.className = 'rot';
+        rot.textContent = '↻';
+        rot.title = 'لف وش ' + FACES[faceIdx].label + ' ٩٠ درجة';
+        rot.setAttribute('aria-label', 'تدوير وش ' + FACES[faceIdx].label);
+        rot.addEventListener('click', function () {
+          rotateFace(faceIdx);
+        });
+        bar.appendChild(rot);
+      }
+      cell.appendChild(bar);
       container.appendChild(cell);
     });
   }
 
+  function rotateFace(faceIdx) {
+    var base = faceIdx * 9;
+    var old = state.slice(base, base + 9);
+    for (var r = 0; r < 3; r++) {
+      for (var c = 0; c < 3; c++) {
+        state[base + 3 * r + c] = old[3 * (2 - c) + r];
+      }
+    }
+    renderStickers(el.net);
+    hideError();
+    save();
+  }
+
   function paint(idx) {
-    if (active < 0) { state[idx] = ''; } else { state[idx] = FACES[active].key; }
+    state[idx] = active < 0 ? '' : COLORS[active].id;
     renderStickers(el.net);
     hideError();
     save();
@@ -119,10 +163,9 @@
     var stickers = container.querySelectorAll('.sticker');
     for (var i = 0; i < stickers.length; i++) {
       var idx = parseInt(stickers[i].getAttribute('data-idx'), 10);
-      var key = state[idx];
-      var f = key ? FACE_INDEX[key] : -1;
-      stickers[i].style.background = f >= 0 ? COLOR_OF[f] : 'var(--empty)';
-      stickers[i].classList.toggle('filled', f >= 0);
+      var id = state[idx];
+      stickers[i].style.background = colorCss(id);
+      stickers[i].classList.toggle('filled', !!id);
     }
   }
 
@@ -130,21 +173,20 @@
     var stickers = container.querySelectorAll('.sticker');
     for (var i = 0; i < stickers.length; i++) {
       var idx = parseInt(stickers[i].getAttribute('data-idx'), 10);
-      var key = arr[idx];
-      var f = key ? FACE_INDEX[key] : -1;
-      stickers[i].style.background = f >= 0 ? COLOR_OF[f] : 'var(--empty)';
+      var id = arr[idx];
+      stickers[i].style.background = colorCss(id);
     }
   }
 
   /* ---------- البالِت ---------- */
   function buildPalette() {
     el.palette.innerHTML = '';
-    FACES.forEach(function (face, i) {
+    COLORS.forEach(function (color, i) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'swatch' + (i === active ? ' active' : '');
-      b.style.background = COLOR_OF[i];
-      b.setAttribute('aria-label', face.name);
+      b.style.background = color.css;
+      b.setAttribute('aria-label', color.name);
       b.addEventListener('click', function () {
         active = i;
         buildPalette();
@@ -159,20 +201,33 @@
     eraser.innerHTML = '<span class="dot">مسح</span>';
     eraser.addEventListener('click', function () { active = -1; buildPalette(); });
     el.palette.appendChild(eraser);
+    if (el.paletteLabel) {
+      el.paletteLabel.textContent = active < 0
+        ? 'دوس على أي استيكر عايز تمسحه'
+        : 'اللون الحالي: ' + COLORS[active].name + ' — دوس على الاستيكرات اللي باللون ده';
+    }
   }
 
   /* ---------- الحفظ ---------- */
   function save() {
-    try { localStorage.setItem('rubik-state', state.join('')); } catch (e) {}
+    try { localStorage.setItem('rubik-state', state.join(',')); } catch (e) {}
   }
   function load() {
     try {
       var s = localStorage.getItem('rubik-state');
-      if (s && s.length === 54) state = s.split('');
+      if (!s) return;
+      if (s.indexOf(',') > -1) {
+        var parts = s.split(',');
+        if (parts.length === 54) state = parts;
+      } else if (s.length === 54) {
+        // نسخة قديمة كانت بتخزن حروف الأوجه
+        var map = { U: 'W', R: 'R', F: 'G', D: 'Y', L: 'O', B: 'B' };
+        state = s.split('').map(function (ch) { return map[ch] || ''; });
+      }
     } catch (e) {}
   }
 
-  /* ---------- الأخطاء ---------- */
+  /* ---------- رسائل ---------- */
   function showError(msg) {
     el.error.textContent = msg;
     el.error.hidden = false;
@@ -180,22 +235,86 @@
   }
   function hideError() { el.error.hidden = true; }
 
+  /* ---------- اشتقاق السكيم من السناتر ---------- */
+  function canonical() {
+    var missingByFace = [];
+    FACES.forEach(function (f) {
+      var base = FACE_INDEX[f.key] * 9;
+      var n = 0;
+      for (var i = 0; i < 9; i++) if (!state[base + i]) n++;
+      if (n) missingByFace.push({ face: f, count: n, base: base });
+    });
+    if (missingByFace.length) {
+      var total = missingByFace.reduce(function (a, b) { return a + b.count; }, 0);
+      var where = missingByFace.map(function (m) {
+        var spots = [];
+        for (var i = 0; i < 9; i++) {
+          if (!state[m.base + i]) spots.push('صف ' + (Math.floor(i / 3) + 1) + ' عمود ' + (i % 3 + 1));
+        }
+        var list = spots.length <= 4 ? ' (' + spots.join('، ') + ')' : '';
+        return m.count + ' في وش ' + m.face.label + list;
+      }).join('، ');
+      return {
+        ok: false,
+        message: 'لسه ناقص ' + total + ' استيكر من غير لون: ' + where + '. كمّل الألوان الأول وبعدين دوس «حلّ المكعب».'
+      };
+    }
+
+    var centers = {};
+    var centerFace = {};
+    for (var i = 0; i < FACES.length; i++) {
+      var f = FACES[i];
+      var c = state[FACE_INDEX[f.key] * 9 + 4];
+      if (centers[c]) {
+        return {
+          ok: false,
+          message: 'لون سنتر وش ' + f.label + ' هو نفسه لون سنتر وش ' + centers[c].label +
+            ' (' + COLOR_BY_ID[c].name + '). كل وش لازم يكون سنتره لون مختلف — راجع السناتر الستة.'
+        };
+      }
+      centers[c] = f;
+      centerFace[f.key] = c;
+    }
+
+    var colorToFace = {};
+    Object.keys(centerFace).forEach(function (fk) { colorToFace[centerFace[fk]] = fk; });
+
+    var out = [];
+    for (var k = 0; k < 54; k++) {
+      var id = state[k];
+      if (!colorToFace[id]) {
+        var faceKey = FACES[Math.floor(k / 9)].key;
+        var p = k % 9;
+        return {
+          ok: false,
+          message: 'في استيكر لونه ' + (COLOR_BY_ID[id] ? COLOR_BY_ID[id].name : 'غير معروف') +
+            ' في وش ' + FACES[Math.floor(k / 9)].label + ' (صف ' + (Math.floor(p / 3) + 1) + ' عمود ' + (p % 3 + 1) +
+            ') — واللون ده مش موجود في أي سنتر. يا إما السنتر غلط، يا إما الاستيكر ده غلط.'
+        };
+      }
+      out.push(colorToFace[id]);
+    }
+
+    var colorName = {};
+    FACES.forEach(function (f) {
+      colorName[f.key] = COLOR_BY_ID[centerFace[f.key]].name;
+    });
+
+    return { ok: true, str: out.join(''), colorName: colorName, scheme: centerFace };
+  }
+
   /* ---------- حل ---------- */
   function doSolve() {
-    var missing = 0;
-    for (var i = 0; i < 54; i++) if (!state[i]) missing++;
-    if (missing > 0) {
-      showError('لسه فيه ' + missing + ' استيكر من غير لون. لوّن كل الاستيكرات الأول وبعدين دوس «حلّ المكعب».');
-      return;
-    }
+    var canon = canonical();
+    if (!canon.ok) { showError(canon.message); return; }
+
     el.solveBtn.disabled = true;
     el.solveBtn.textContent = 'بستنى شوية…';
 
     setTimeout(function () {
-      var str = state.join('');
       var res;
       try {
-        res = SOLVER.solve(str);
+        res = SOLVER.solve(canon.str, 22, canon.colorName);
       } catch (e) {
         res = { ok: false, message: 'حصلت مشكلة وأنا بحسب. جرب تاني.' };
       }
@@ -205,12 +324,12 @@
       if (!res.ok) { showError(res.message || 'مش عارف أحل الحالة دي.'); return; }
       if (res.solved) { showError('المكعب ده محلول خلاص — مفيش حركات مطلوبة.'); return; }
 
-      solution = buildSolution(str, res.moves);
+      solution = buildSolution(canon.str, res.moves, canon.colorName, canon.scheme);
       showSolveScreen();
     }, 30);
   }
 
-  function buildSolution(startStr, moves) {
+  function buildSolution(startStr, moves, colorName, scheme) {
     var states = [startStr];
     for (var i = 0; i < moves.length; i++) {
       states.push(SOLVER.stateAfter(states[i], [moves[i]]));
@@ -238,18 +357,14 @@
       groups.push({ title: 'المرحلة الأولى: تظبيط اتجاهات القطع', from: 0, to: p1End });
       cur = p1End;
     }
-    var layer1Shown = false;
+    var layer1Shown = false, f2lShown = false;
     if (layer1Last > cur && layer1Last < n) {
       groups.push({ title: 'الطبقة الأولى (الوش السفلي)', from: cur, to: layer1Last });
       cur = layer1Last;
       layer1Shown = true;
     }
-    var f2lShown = false;
     if (f2lLast > cur && f2lLast < n) {
-      groups.push({
-        title: layer1Shown ? 'الطبقة التانية' : 'الطبقة الأولى والتانية',
-        from: cur, to: f2lLast
-      });
+      groups.push({ title: layer1Shown ? 'الطبقة التانية' : 'الطبقة الأولى والتانية', from: cur, to: f2lLast });
       cur = f2lLast;
       f2lShown = true;
     }
@@ -258,7 +373,11 @@
     else if (layer1Shown || f2lShown) lastTitle = 'الطبقة الأخيرة';
     else lastTitle = 'المرحلة التانية: ترتيب القطع في مكانها';
     groups.push({ title: lastTitle, from: cur, to: n });
-    return { moves: moves, states: states, groups: groups };
+
+    var display = states.map(function (st) {
+      return st.split('').map(function (ch) { return scheme[ch] || ''; });
+    });
+    return { moves: moves, states: states, groups: groups, colorName: colorName, start: startStr, display: display };
   }
 
   function groupOf(i) {
@@ -268,8 +387,6 @@
     }
     return gs[gs.length - 1];
   }
-
-  var step = 0;
 
   function showSolveScreen() {
     step = 0;
@@ -303,7 +420,7 @@
       el.counter.textContent = n + ' من ' + n + ' حركة';
       el.nextBtn.disabled = true;
       el.prevBtn.disabled = false;
-      renderStatic(el.preview, solution.states[n]);
+      renderStatic(el.preview, solution.display[n]);
       return;
     }
     var mv = solution.moves[step];
@@ -317,7 +434,7 @@
     el.nextBtn.disabled = false;
     el.prevBtn.disabled = step === 0;
     el.nextBtn.textContent = step === n - 1 ? 'آخر خطوة' : 'الخطوة اللي بعدها';
-    renderStatic(el.preview, solution.states[step + 1]);
+    renderStatic(el.preview, solution.display[step + 1]);
   }
 
   function showAll() {
@@ -362,7 +479,8 @@
       moves.push(faces[Math.floor(Math.random() * 6)] + sfx[Math.floor(Math.random() * 3)]);
     }
     var str = SOLVER.stateAfter(solvedState().join(''), moves);
-    state = str.split('');
+    var map = { U: 'W', R: 'R', F: 'G', D: 'Y', L: 'O', B: 'B' };
+    state = str.split('').map(function (ch) { return map[ch] || ''; });
     renderStickers(el.net);
     hideError();
     save();
