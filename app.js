@@ -126,7 +126,7 @@
         var rot = document.createElement('button');
         rot.type = 'button';
         rot.className = 'rot';
-        rot.textContent = '↻';
+        rot.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 4v5h-5"/></svg>';
         rot.title = 'لف وش ' + FACES[faceIdx].label + ' ٩٠ درجة';
         rot.setAttribute('aria-label', 'تدوير وش ' + FACES[faceIdx].label);
         rot.addEventListener('click', function () {
