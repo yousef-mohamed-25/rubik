@@ -18,12 +18,12 @@
 
   // أوجه المكعب بترتيب الـfacelets: U R F D L B
   var FACES = [
-    { key: 'U', label: 'فوق', start: 'W' },
-    { key: 'R', label: 'يمين', start: 'R' },
-    { key: 'F', label: 'قدام', start: 'G' },
-    { key: 'D', label: 'تحت', start: 'Y' },
-    { key: 'L', label: 'شمال', start: 'O' },
-    { key: 'B', label: 'ورا', start: 'B' }
+    { key: 'U', label: 'اللي فوق', start: 'W' },
+    { key: 'R', label: 'على يمينك', start: 'R' },
+    { key: 'F', label: 'اللي قدامك', start: 'G' },
+    { key: 'D', label: 'اللي تحت', start: 'Y' },
+    { key: 'L', label: 'على شمالك', start: 'O' },
+    { key: 'B', label: 'اللي ورا', start: 'B' }
   ];
   var FACE_INDEX = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };
 
@@ -37,10 +37,48 @@
   ];
 
   var MOVE_NAMES = { U: 'فوق', D: 'تحت', R: 'يمين', L: 'شمال', F: 'قدام', B: 'ورا' };
-  var MOVE_FACE_HINT = {
-    U: 'الوش العلوي', D: 'الوش السفلي', R: 'الوش اليمين',
-    L: 'الوش الشمال', F: 'الوش اللي قدامك', B: 'الوش اللي ورا'
+
+  // وصف كل حركة بالبلدي: الوش + إيه اللي بيتحرك فين
+  var MOVE_INFO = {
+    U: { face: 'الوش اللي فوق', base: 'الجزء اللي على يمينك ييجي ناحية قدامك', inv: 'الجزء اللي على شمالك ييجي ناحية قدامك' },
+    D: { face: 'الوش اللي تحت', base: 'الجزء اللي قدامك يروح ناحية يمينك', inv: 'الجزء اللي قدامك يروح ناحية شمالك' },
+    R: { face: 'الوش اللي على يمينك', base: 'الجزء اللي قدامك يطلع لفوق', inv: 'الجزء اللي قدامك ينزل لتحت' },
+    L: { face: 'الوش اللي على شمالك', base: 'الجزء اللي قدامك ينزل لتحت', inv: 'الجزء اللي قدامك يطلع لفوق' },
+    F: { face: 'الوش اللي قدامك', base: 'الجزء اللي فوق يروح ناحية يمينك', inv: 'الجزء اللي فوق يروح ناحية شمالك' },
+    B: { face: 'الوش اللي ورا', base: 'الجزء اللي فوق يروح ناحية شمالك', inv: 'الجزء اللي فوق يروح ناحية يمينك' }
   };
+
+  function arrowSvg(cw) {
+    var cx = 28, cy = 28, r = 14;
+    function pt(deg) {
+      var rad = deg * Math.PI / 180;
+      return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+    }
+    var angles = [];
+    var a;
+    if (cw) { for (a = -95; a <= 165; a += 5) angles.push(a); }
+    else { for (a = 165; a >= -95; a -= 5) angles.push(a); }
+    var d = 'M ' + angles.map(function (deg) {
+      var p = pt(deg);
+      return p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+    }).join(' L ');
+    var p1 = pt(angles[angles.length - 1]);
+    var p0 = pt(angles[angles.length - 2]);
+    var dx = p1[0] - p0[0], dy = p1[1] - p0[1];
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    dx /= len; dy /= len;
+    var nx = -dy, ny = dx;
+    var tip = [p1[0] + dx * 9, p1[1] + dy * 9];
+    var b1 = [p1[0] + nx * 5, p1[1] + ny * 5];
+    var b2 = [p1[0] - nx * 5, p1[1] - ny * 5];
+    var head = '<polygon points="' + [tip, b1, b2].map(function (p) {
+      return p[0].toFixed(1) + ',' + p[1].toFixed(1);
+    }).join(' ') + '" fill="#22c55e"/>';
+    return '<svg viewBox="0 0 56 56" width="56" height="56">' +
+      '<rect x="9" y="9" width="38" height="38" rx="9" fill="#232833" stroke="#39404d"/>' +
+      '<path d="' + d + '" fill="none" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>' +
+      head + '</svg><div class="diagram-cap">بص للوش<br>من قدامه</div>';
+  }
 
   var state = solvedState();
   var active = 0;
@@ -62,8 +100,10 @@
     bar: document.getElementById('bar'),
     counter: document.getElementById('counter'),
     moveSym: document.getElementById('move-sym'),
-    moveName: document.getElementById('move-name'),
-    moveFace: document.getElementById('move-face'),
+    moveFaceName: document.getElementById('move-face-name'),
+    moveEffect: document.getElementById('move-effect'),
+    moveTurns: document.getElementById('move-turns'),
+    moveDiagram: document.getElementById('move-diagram'),
     preview: document.getElementById('preview'),
     prevBtn: document.getElementById('prev-btn'),
     nextBtn: document.getElementById('next-btn'),
@@ -413,9 +453,11 @@
     var n = solution.moves.length;
     if (step >= n) {
       el.groupTitle.textContent = 'خلصت! المكعب اتحل';
+      el.moveDiagram.innerHTML = '';
+      el.moveFaceName.textContent = 'تمام';
+      el.moveEffect.textContent = 'المكعب بقى محلول';
+      el.moveTurns.textContent = 'اضغط «رجوع» لو عايز تحل مكعب تاني';
       el.moveSym.textContent = '✓';
-      el.moveName.textContent = 'تمام';
-      el.moveFace.textContent = 'اضغط «رجوع» لو عايز تحل مكعب تاني';
       el.bar.style.width = '100%';
       el.counter.textContent = n + ' من ' + n + ' حركة';
       el.nextBtn.disabled = true;
@@ -425,10 +467,16 @@
     }
     var mv = solution.moves[step];
     var g = groupOf(step);
+    var face = mv[0];
+    var suffix = mv.length > 1 ? mv[1] : '';
+    var info = MOVE_INFO[face] || { face: face, base: '', inv: '' };
     el.groupTitle.textContent = g.title;
+    el.moveDiagram.innerHTML = arrowSvg(suffix !== "'");
+    el.moveFaceName.textContent = info.face;
+    el.moveEffect.textContent = suffix === "'" ? info.inv : info.base;
+    el.moveTurns.textContent = suffix === "'" ? 'لفّها في العكس'
+      : suffix === '2' ? 'لفّها مرتين ورا بعض' : 'لفّة واحدة';
     el.moveSym.textContent = mv;
-    el.moveName.textContent = moveName(mv);
-    el.moveFace.textContent = MOVE_FACE_HINT[mv[0]] || '';
     el.counter.textContent = 'خطوة ' + (step + 1) + ' من ' + n;
     el.bar.style.width = Math.round(((step + 1) / n) * 100) + '%';
     el.nextBtn.disabled = false;
